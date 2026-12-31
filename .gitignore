@@ -1,0 +1,4 @@
+node_modules/
+*.tgz
+session-guard.log
+pending-workspace-attachments.json

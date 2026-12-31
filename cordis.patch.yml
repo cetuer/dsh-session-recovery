@@ -1,0 +1,7 @@
+- insert:
+    - id: session-guard
+      name: dsh-session-recovery
+      config:
+        maxRecoveries: 3
+        maxHandoffChars: 9000
+        diagnostics: true

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session recovery",
+    "description": "Stops broken output, isolates the damaged step and resumes the same DSH conversation."
+  }
+}
