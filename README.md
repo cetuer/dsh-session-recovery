@@ -1,6 +1,16 @@
 # DSH 会话恢复 0.6.1
 
+<p align="center">
+  <a href="https://linux.do" title="LINUX DO">
+    <img src="https://img.shields.io/badge/LINUX-DO-FFB003.svg" alt="LINUX DO" />
+  </a>
+</p>
+
 会话恢复在原会话中停止异常生成，隔离损坏的输出，再让原智能体继续用户的任务。支持 DeepSeek Harness `^0.4.0-rc.1`（已验证到 Desktop `0.4.0-rc.2`）。宿主提供 Schemastery、React 和设置控件，插件无需构建。
+
+## 社区
+
+本项目以 [MIT 协议](LICENSE)完整开源，并已链接认可 [LINUX DO](https://linux.do/) 社区，欢迎在社区交流与反馈。
 
 ## 安装
 
