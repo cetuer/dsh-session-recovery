@@ -398,3 +398,47 @@ test('detects double-bracket reasoning wrappers in visible output and streaming'
   assert.equal(detectVisibleThinkingMarkup('```text\n[[thinking]]\n```'), null);
   assert.equal(containsProtocolMarkup('示例 `[[thinking]]` 不应触发。'), false);
 });
+
+test('detects full-width-bar DSML closing tags in visible output and streaming', () => {
+  const bar = '\uFF5C';
+  const tag = (name, { close = true, spaced = false } = {}) => {
+    const namespace = spaced ? `${bar} DSML ${bar}` : `${bar}DSML${bar}`;
+    return ['<', close ? '/' : '', namespace, ' ', name, '>'].join('');
+  };
+  const leaked = [tag('parameter'), tag('invoke'), tag('calls')].join('\n');
+  const hit = detectVisibleToolMarkup(leaked);
+  assert.equal(hit?.code, 'TOOL_MARKUP_AS_TEXT');
+  assert.equal(containsProtocolMarkup(leaked), true);
+  assert.equal(
+    detectFinalMessage({ text: leaked, hasStructuredTools: false, finishReason: 'stop' })?.code,
+    'TOOL_MARKUP_AS_TEXT',
+  );
+  for (const sample of [
+    tag('parameter'),
+    tag('invoke'),
+    tag('calls'),
+    tag('function_calls', { close: false }),
+    tag('parameter', { spaced: true }),
+    tag('parameter').replace('｜ parameter', '｜parameter'),
+  ]) {
+    assert.equal(detectVisibleToolMarkup(sample)?.code, 'TOOL_MARKUP_AS_TEXT', sample);
+    assert.equal(containsProtocolMarkup(sample), true, sample);
+  }
+  assert.equal(detectVisibleToolMarkup('```text\n' + leaked + '\n```'), null);
+  assert.equal(containsProtocolMarkup('inline `' + tag('parameter') + '` example'), false);
+
+  const tracker = new StreamTracker();
+  tracker.start({ attemptId: 'dsml-stream' });
+  assert.equal(tracker.observe({ type: 'text-delta', text: ['<', '/', bar, 'DSM'].join('') }), null);
+  assert.equal(
+    tracker.observe({ type: 'text-delta', text: 'L' + bar + ' parameter>\n' })?.code,
+    'TOOL_MARKUP_AS_TEXT',
+  );
+
+  const blockTracker = new StreamTracker();
+  blockTracker.start({ attemptId: 'dsml-block' });
+  assert.equal(
+    blockTracker.observe({ type: 'block-end', block: { type: 'text', text: leaked } })?.code,
+    'TOOL_MARKUP_AS_TEXT',
+  );
+});

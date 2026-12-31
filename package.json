@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-recovery",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Stops corrupted model output, isolates the damaged step, and resumes the same DSH session.",
   "license": "MIT",
   "author": "zhangqb",
