@@ -351,3 +351,50 @@ test('does not false-positive on generics, identifiers, comparisons, or code exa
   assert.equal(tracker.observe({ type: 'text-delta', text: '例如 `<thinkingWe have' }), null);
   assert.equal(tracker.observe({ type: 'text-delta', text: '` 只是示例。' }), null);
 });
+
+test('detects double-bracket reasoning wrappers in visible output and streaming', () => {
+  const leaked =
+    '[[thinking]]  Good: `OnestService.webUploadPicFile` (used by old registration) uploads `facePicId=headId` ' +
+    'to `ObsConstant.CARD` bucket. `FaceCollectManager` newer face registration uploads `rxAttachId` image ' +
+    '`faceSrl.jpg` via `uploadPicFile2Onest`, which picks **IMAGE** bucket if `checkImage(key)` true else CARD. ' +
+    '`sfzattachId` from card reader likely also CARD/IMAGE. `h5downloadObsFile` only offers `flag=0 -> ATTACHED` ' +
+    'or `flag=1 -> RECEIPT+region`. Therefore face registration images are in CARD/IMAGE buckets and ' +
+    '**not reachable through h5downloadObsFile**.';
+  const hit = detectVisibleThinkingMarkup(leaked);
+  assert.equal(hit?.code, 'VISIBLE_THINKING_TAG_LEAK');
+  assert.equal(hit?.wrappers, 1);
+  assert.equal(containsProtocolMarkup(leaked), true);
+  assert.equal(
+    detectFinalMessage({ text: leaked, hasStructuredTools: true, finishReason: 'tool-calls' })?.code,
+    'VISIBLE_THINKING_TAG_LEAK',
+  );
+  assert.equal(detectVisibleThinkingMarkup('[[thought]]short[[/thought]]')?.wrappers, 2);
+  assert.equal(detectVisibleThinkingMarkup('[[/analysis]]')?.wrappers, 1);
+  assert.equal(detectVisibleThinkingMarkup('[[ reasoning ]] wrapped')?.wrappers, 1);
+  assert.equal(detectVisibleThinkingMarkup('[[THINKING]]  Mixed-case marker.')?.wrappers, 1);
+
+  const tracker = new StreamTracker();
+  tracker.start({ attemptId: 'bracket-thinking-split' });
+  assert.equal(tracker.observe({ type: 'text-delta', text: '[[thin' }), null);
+  assert.equal(
+    tracker.observe({ type: 'text-delta', text: 'king]]  Good: inspect the upload path.' })?.code,
+    'VISIBLE_THINKING_TAG_LEAK',
+  );
+
+  const blockTracker = new StreamTracker();
+  blockTracker.start({ attemptId: 'bracket-thinking-block' });
+  assert.equal(
+    blockTracker.observe({ type: 'block-end', block: { type: 'text', text: leaked } })?.code,
+    'VISIBLE_THINKING_TAG_LEAK',
+  );
+
+  const toolTracker = new StreamTracker();
+  toolTracker.start({ attemptId: 'bracket-thinking-tool' });
+  toolTracker.observe({ type: 'tool-call-delta', id: 'c1', name: 'read', argumentsDelta: '{}' });
+  toolTracker.observe({ type: 'text-delta', text: leaked });
+  assert.equal(toolTracker.live?.code, 'VISIBLE_THINKING_TAG_LEAK');
+
+  assert.equal(detectVisibleThinkingMarkup('示例 `[[thinking]]` 不应触发。'), null);
+  assert.equal(detectVisibleThinkingMarkup('```text\n[[thinking]]\n```'), null);
+  assert.equal(containsProtocolMarkup('示例 `[[thinking]]` 不应触发。'), false);
+});
